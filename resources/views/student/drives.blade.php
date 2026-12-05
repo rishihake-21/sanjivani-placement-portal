@@ -4,7 +4,7 @@
 
 @section('content')
     <x-ui.page-header title="Placement drives"
-        :meta="e('Published drives'.($student->branch ? ' · '.$student->branch->name.' · Batch '.$student->graduation_year : '').'. Closing soonest first, closed drives last.')">
+        :meta="e('Published drives'.(($studentGroup = $student->division?->name ?? $student->branch?->name) ? ' · '.$studentGroup.' · Batch '.$student->graduation_year : '').'. Closing soonest first, closed drives last.')">
         <a href="{{ route('student.documents') }}#sec-upload" class="btn btn-secondary">Review my resume</a>
     </x-ui.page-header>
 

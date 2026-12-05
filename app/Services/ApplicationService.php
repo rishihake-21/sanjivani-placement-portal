@@ -34,7 +34,9 @@ class ApplicationService
 
     public function apply(Student $student, PlacementDrive $drive, User $actor): Application
     {
-        $drive->loadMissing(['company', 'eligibility', 'branches']);
+        $drive->loadMissing(['company', 'eligibility', 'branches', 'departments']);
+        $student->loadMissing(['department.program', 'division']);
+
 
         abort_unless($drive->status === DriveStatus::PUBLISHED, 409, 'This drive is not accepting applications.');
         abort_if($drive->application_deadline === null || $drive->application_deadline->lte(now()), 409, 'The application deadline has passed.');
@@ -87,6 +89,9 @@ class ApplicationService
                     // Frozen proof of what the decision was based on, even if data changes later.
                     'data_snapshot' => [
                         'student' => [
+                            'program_code' => $student->department?->program?->code,
+                            'department_id' => $student->department_id,
+                            'division_id' => $student->division_id,
                             'branch_id' => $student->branch_id,
                             'current_semester' => $student->current_semester,
                             'admission_type' => $student->admission_type->value,

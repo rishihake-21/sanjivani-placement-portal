@@ -1,6 +1,6 @@
 {{--
   Coordinator portal: its navigation on top of the shared shell (layouts/portal.blade.php).
-  Variables: $department  ['id','name','code']  (the coordinator's own department, passed by the page controller)
+  Variables: $department  ['id','name','code','program']  (the coordinator's own department, passed by the page controller)
 --}}
 @php
   // A page can name its nav item with @section('nav', ...); otherwise it comes from the controller's $active ('coordinator.students' -> 'students').
@@ -8,7 +8,7 @@
   $portal = [
     'key' => 'coordinator',
     'label' => 'Coordinator',
-    'role' => 'T&P Coordinator' . (! empty($department) ? ' · ' . $department['code'] : ''),
+    'role' => 'T&P Coordinator' . (! empty($department) ? ' · ' . (! empty($department['program']['name']) ? $department['program']['name'] . ' · ' : '') . $department['code'] : ''),
     'profile' => route('coordinator.profile'),
     'nav' => [
       ['label' => 'Overview', 'items' => [

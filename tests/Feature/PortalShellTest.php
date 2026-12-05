@@ -11,7 +11,7 @@ use Tests\Support\CreatesTpmsFixtures;
 use Tests\TestCase;
 
 /**
- * Student, TPO and coordinator pages all sit on one shell (layouts/portal.blade.php): the same stylesheet and
+ * Student, TPO, coordinator and system admin pages all sit on one shell (layouts/portal.blade.php): the same stylesheet and
  * sidebar script, a grouped sidebar with exactly one current item, and a single page container.
  */
 class PortalShellTest extends TestCase
@@ -29,6 +29,14 @@ class PortalShellTest extends TestCase
         return User::create([
             'name' => 'T&P Office', 'email' => 'tpo.shell@college.test', 'password' => 'Password123',
             'role' => Role::TPO, 'is_active' => true,
+        ]);
+    }
+
+    private function admin(): User
+    {
+        return User::create([
+            'name' => 'System Admin', 'email' => 'admin.shell@college.test', 'password' => 'Password123',
+            'role' => Role::SYSTEM_ADMIN, 'is_active' => true,
         ]);
     }
 
@@ -56,6 +64,7 @@ class PortalShellTest extends TestCase
             'coordinator dashboard' => [fn (self $t) => $t->actingAs($t->coordinator())->get(route('coordinator.dashboard'))],
             'coordinator students' => [fn (self $t) => $t->actingAs($t->coordinator())->get(route('coordinator.students'))],
             'coordinator drives' => [fn (self $t) => $t->actingAs($t->coordinator())->get(route('coordinator.drives'))],
+            'admin dashboard' => [fn (self $t) => $t->actingAs($t->admin())->get(route('admin.dashboard'))],
         ];
     }
 

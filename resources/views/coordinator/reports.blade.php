@@ -1,6 +1,6 @@
 {{--
   Reports. Route: coordinator.reports
-  $rows            GET /api/coordinator/reports/branch-summary -> data. Row: branch_id, code, name, students, opted_out,
+  $rows            GET /api/coordinator/reports/division-summary -> data. Row: division_id, code, name, students, opted_out,
                    applied, placed, unplaced, placement_percentage (nullable), highest_ctc_lpa, average_ctc_lpa
   $graduationYear  int|null  the graduation_year the summary was computed for
   CSV downloads: coordinator.reports.students-csv and coordinator.reports.placements-csv (both accept ?graduation_year=)
@@ -31,15 +31,15 @@
 
   <div class="stack">
     <section class="card" aria-labelledby="h-br">
-      <div class="card-h"><h2 id="h-br">Branch summary</h2></div>
+      <div class="card-h"><h2 id="h-br">Division summary</h2></div>
       @if (count($rows))
         <div class="tbl-wrap">
           <table class="tbl">
-            <thead><tr><th>Branch</th><th>Students</th><th>Opted out</th><th>Applied</th><th>Placed</th><th>Unplaced</th><th>Placement %</th><th>Highest CTC (LPA)</th><th>Average CTC (LPA)</th></tr></thead>
+            <thead><tr><th>Division</th><th>Students</th><th>Opted out</th><th>Applied</th><th>Placed</th><th>Unplaced</th><th>Placement %</th><th>Highest CTC (LPA)</th><th>Average CTC (LPA)</th></tr></thead>
             <tbody>
               @foreach ($rows as $r)
                 <tr>
-                  <td data-l="Branch"><b>{{ $r['code'] }}</b><span class="sub">{{ $r['name'] }}</span></td>
+                  <td data-l="Division"><b>{{ $r['code'] }}</b><span class="sub">{{ $r['name'] }}</span></td>
                   <td data-l="Students" class="num">{{ $r['students'] }}</td>
                   <td data-l="Opted out" class="num">{{ $r['opted_out'] }}</td>
                   <td data-l="Applied" class="num">{{ $r['applied'] }}</td>
@@ -53,7 +53,7 @@
             </tbody>
             <tfoot>
               <tr>
-                <td data-l="Branch"><b>Total</b></td>
+                <td data-l="Division"><b>Total</b></td>
                 <td data-l="Students" class="num"><b>{{ $sum('students') }}</b></td>
                 <td data-l="Opted out" class="num"><b>{{ $sum('opted_out') }}</b></td>
                 <td data-l="Applied" class="num"><b>{{ $sum('applied') }}</b></td>
@@ -66,7 +66,7 @@
         </div>
         <p class="meta" style="margin-top:12px">Placement percentage is placed students out of those eligible for placement, as the module calculates it.</p>
       @else
-        <p class="empty">No branches in this department yet.</p>
+        <p class="empty">No students in this department yet.</p>
       @endif
     </section>
 

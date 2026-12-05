@@ -28,14 +28,14 @@ Built with **Laravel 12**, **PostgreSQL**, Blade views, and a private document s
 ## What it does
 
 **Student information, with verification**
-- Students register only if their university ID is in the imported master list and still unclaimed. Department, branch, admission type, and semester come from the roster, never from the form.
+- Students register only if their university ID is in the imported master list and still unclaimed. Programme, department, division, admission type, and semester come from the roster, never from the form.
 - Students maintain a profile, academic records (10th, 12th, Diploma, Semester N), experiences (internships and jobs), and documents (resume, marksheets, certificates).
 - Records move through a review lifecycle: `DRAFT → PENDING → VERIFIED` or `REJECTED`. A verified record that is edited creates a new row, and the old one becomes `SUPERSEDED` only after approval. Verified records from past terms are locked until a coordinator unlocks them, and the reason is audited.
 - Coordinators can reject with a coded reason (`DATA_MISMATCH`, `UNREADABLE`, `WRONG_DOCUMENT`, `INCOMPLETE`, `INVALID_OR_EXPIRED`, `OTHER`) and can ask a student to re-upload a document.
 - Regular and lateral-entry students are both supported (lateral: Diploma required, semesters start at 3, 12th optional).
 
 **Placement drives and recruitment**
-- The TPO manages companies and drives (`DRAFT → PUBLISHED → CLOSED` or `CANCELLED`) with eligibility criteria: graduation year, target branches, and academic thresholds.
+- The TPO manages companies and drives (`DRAFT → PUBLISHED → CLOSED` or `CANCELLED`) with eligibility criteria: graduation year, target departments (all of their divisions), and academic thresholds.
 - An **eligibility engine** evaluates student × drive using **verified academic values only**, returns a reason for every failed or unverified criterion, and is re-evaluated when a student views a drive and again when they apply. Already-placed students are excluded.
 - Eligible students are notified through a queued job. Students apply (rate-limited) and can withdraw. Applying also requires a confirmed identity and an approved primary resume.
 - Applications move through stages: `APPLIED → SHORTLISTED → APTITUDE → TECHNICAL → HR → SELECTED → OFFER_RECEIVED → PLACED`, plus `REJECTED` and `WITHDRAWN`. The TPO can change stages one at a time or in bulk for a drive.
@@ -43,8 +43,8 @@ Built with **Laravel 12**, **PostgreSQL**, Blade views, and a private document s
 - Drives past their application deadline are closed automatically by an hourly scheduled command.
 
 **Reporting**
-- TPO: university-wide dashboard, department, branch, and company reports, and CSV exports of students and placements.
-- Coordinators: a dashboard, branch summary, and CSV exports limited to their own department.
+- TPO: university-wide dashboard, department, division, and company reports, and CSV exports of students and placements.
+- Coordinators: a dashboard, division summary, and CSV exports limited to their own department.
 
 ## Roles
 
@@ -53,8 +53,9 @@ Built with **Laravel 12**, **PostgreSQL**, Blade views, and a private document s
 | `student` | Own profile, records, documents, notifications, drives, applications, placements |
 | `tp_coordinator` | Verification queue, students, drives, applications, and placements for **their own department only** (other departments return 404) |
 | `tpo` | University-wide, read access to students; manages companies, drives, applications, placements, reports; imports the master list |
-| `system_admin` | Manages coordinator accounts and can import the master list. **Gets no student data.** |
-| `hod`, `recruiter` | Defined in the `Role` enum but reserved for future use |
+| `system_admin` | Manages programmes, departments, divisions and coordinator accounts, and can import the master list. **Gets no student academic or placement data.** |
+| `recruiter` | Read-only applicant cards for their own company's drives |
+| `hod` | Defined in the `Role` enum but reserved for future use |
 
 ## Tech stack
 
@@ -124,8 +125,10 @@ php artisan tpms:import-master-list roster.csv --batch=2026-odd
 CSV header:
 
 ```
-university_id,full_name,institutional_email,department_code,branch_code,admission_type,admission_year,graduation_year,current_semester
+university_id,full_name,institutional_email,program_code,department_code,division_code,admission_type,admission_year,graduation_year,current_semester
 ```
+
+Older files that use `branch_code` instead of `program_code` and `division_code` are still accepted.
 
 The import is all-or-nothing: if any row fails validation, nothing is imported. The TPO and system admin can also upload the CSV through `POST /api/master-list/import`.
 
@@ -156,16 +159,17 @@ Document rules live in `config/tpms.php`: PDF, JPEG, and PNG only, checked again
 
 ## Seeded accounts
 
-`php artisan db:seed` creates departments and branches (CSE incl. CSE-AIML, IT, ECE, ME, CE), then:
+`php artisan db:seed` creates 6 programmes, 14 departments with their divisions, demo students, companies and drives, then:
 
 | Account | Email |
 |---|---|
 | System admin | `admin@tpms.local` |
 | TPO | `tpo@tpms.local` |
-| Coordinator, one per department | `cse.coordinator@tpms.local`, `it.coordinator@tpms.local`, `ece.coordinator@tpms.local`, `me.coordinator@tpms.local`, `ce.coordinator@tpms.local` |
-| Demo students | e.g. `rishi.kumar@sanjivani.edu.in`, `arjun.sharma@sanjivani.edu.in` |
+| Coordinator, one per department | `<programme>-<department>.coordinator@tpms.local`, e.g. `btech-cse.coordinator@tpms.local` |
+| Recruiter, one per company | `<first-word-of-company>.recruiter@tpms.local` |
+| Demo students | e.g. `arjun.sharma@sanjivani.edu.in` |
 
-Staff passwords come from `TPMS_SEED_PASSWORD`. The demo-student seeders use the same variable and fall back to `password` when it is unset, so **never seed with the fallback on a shared or production database**. The seeders also create demo companies, drives, and fully completed student profiles.
+All seeded accounts use `TPMS_SEED_PASSWORD`. The seed data is for local development only.
 
 ## Artisan commands and scheduler
 
@@ -202,8 +206,8 @@ database/
   migrations/ seeders/ factories/
 docs/schema.dbml          schema diagram source (paste into dbdiagram.io)
 resources/views/          layouts, components, and student / coordinator / tpo / auth pages
-routes/                   web.php, api.php, tpo.php, coordinator.php
-tests/                    Feature tests for the student, coordinator, and TPO modules
+routes/                   web.php, api.php, tpo.php, coordinator.php, recruiter.php, recruiter-web.php
+tests/                    Feature tests for each module
 ```
 
 `architecture.md`, `page-map.md`, `request-flow.md`, and `architecture.mmd` are reference notes from a passive review of the university's existing UMS login page. They describe that external system, not this application.
@@ -221,14 +225,14 @@ The portal's form submissions and the JSON API share the same controllers.
 | Student | profile, `academic-records`, `experiences`, `documents`, `notifications`, `drives`, `drives/{id}/apply`, `applications`, `applications/{id}/withdraw`, `placements`, `reupload-requests` |
 | Coordinator | `students`, `verification-queue`, approve, reject, and unlock for academic records, approve and reject for experiences and documents, `drives`, `applications`, `placements`, `reupload-requests`, dashboard and CSV reports |
 | TPO | `students`, `companies`, `drives` (create, update, publish, close, cancel), `drives/{id}/eligible-students`, `applications` (stage, offer, bulk-stage), `placements` (create, verify, decline), dashboard and reports |
-| Admin | `coordinators` (create, update, deactivate, reactivate), `POST /api/master-list/import` (TPO or admin) |
+| Admin | `structure`, `programs`, `departments`, `divisions`, `coordinators` (create, update, deactivate, reactivate), `POST /api/master-list/import` (TPO or admin) |
 | Files | `GET /api/documents/{uuid}/download` |
 
 Reject requests take `{"reason_code": "...", "reason": "required for OTHER"}`. Run `php artisan route:list` for the full list.
 
 ## Data model and guarantees
 
-Main tables: `departments`, `branches`, `users`, `student_master_list`, `students`, `academic_records`, `experiences`, `documents`, `coordinators`, `companies`, `placement_drives`, `drive_eligibility`, `drive_branches`, `applications`, `application_status_history`, `placements`, `reupload_requests`, `audit_logs`, and `notifications`.
+Main tables: `programs`, `departments`, `divisions`, `branches` (legacy), `recruiters`, `users`, `student_master_list`, `students`, `academic_records`, `experiences`, `documents`, `coordinators`, `companies`, `placement_drives`, `drive_eligibility`, `drive_departments`, `drive_branches` (legacy), `applications`, `application_status_history`, `placements`, `reupload_requests`, `audit_logs`, and `notifications`.
 
 Rules are enforced in the database, not only in PHP validation:
 
@@ -265,15 +269,24 @@ Other security choices: policies limit access to the owner, same-department coor
 php artisan test
 ```
 
-Feature tests cover the student, coordinator, and TPO modules, using a faked private storage disk. The tests use `RefreshDatabase`, which **wipes the database**, and `phpunit.xml` does not pin a database connection, so they run against whatever `DB_*` settings your environment provides. Point them at a **dedicated PostgreSQL test database** (for example by setting `DB_DATABASE=tpms_test` in the environment), never your development data.
+Feature tests cover the student, coordinator, TPO, recruiter, admin and portal-shell modules, using a faked private storage disk. The tests use `RefreshDatabase`, which **wipes the database**, and `phpunit.xml` does not pin a database connection, so they run against whatever `DB_*` settings your environment provides. Point them at a **dedicated PostgreSQL test database** (for example by setting `DB_DATABASE=tpms_test` in the environment), never your development data.
+
+## Upgrading an existing database to the programme hierarchy
+
+The migration `2026_10_20_000001_add_program_department_division_hierarchy` **cannot be rolled back**. Take a backup, restore it into a staging database and run `php artisan migrate` there first. What it does:
+
+- puts every existing department under **B.Tech** and promotes the `CSE-AIML` branch (with its students) to its own **AIML** department, which then needs its own coordinator
+- puts every existing student and roster entry into an `Unassigned (migrated records)` division; re-import the roster with `division_code` to assign real divisions
+- retargets existing drives from branches to whole departments, so a drive that listed only some branches of a department now covers all of its students
 
 ## Known limitations and roadmap
 
-- **Admin dashboard view is missing.** `/admin/dashboard` renders `admin.dashboard`, but `resources/views/admin/` does not exist yet.
 - **Forgot password is a stub.** The route renders `auth.forgot-password`, which has no view yet, and the `POST` handler has no logic.
 - **S3 / MinIO disk is not configured.** `config/tpms.php` mentions `tpms_s3`, but only `tpms_local` is defined in `config/filesystems.php`. Add the disk (and `composer require league/flysystem-aws-s3-v3`) before setting `TPMS_DOCUMENT_DISK=tpms_s3`.
 - Email verification (`MustVerifyEmail`) is not enabled and should be added before go-live.
 - Virus scanning of uploads (for example ClamAV) is not set up.
 - CGPA is the printed CGPA of the latest verified semester, or else the mean of SGPAs. Credit-weighted CGPA needs subject credits.
 - Corrections to locked records are handled by a coordinator unlock rather than a separate request workflow.
-- The `hod` and `recruiter` roles are reserved and have no portal yet.
+- The `hod` role is reserved and has no portal yet.
+- Legacy `branches` / `branch_id` are still kept for old roster files and API clients. Re-importing a legacy `branch_code` file moves students back to a default division.
+- Semesters are capped at 8.

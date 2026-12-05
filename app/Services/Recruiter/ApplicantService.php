@@ -137,6 +137,7 @@ class ApplicantService
         $relations = [
             'drive:id,title,company_id',
             'student.branch:id,code,name',
+            'student.division:id,code,name',
             'student.department:id,code,name',
             'student.academicRecords' => fn ($q) => $detailed ? $q->verified()->with('document') : $q->verified(),
             'student.documents' => $approvedDocuments,
@@ -169,7 +170,8 @@ class ApplicantService
                 'university_id' => $student->university_id,
                 'full_name' => $student->full_name,
                 'department' => $student->department ? ['code' => $student->department->code, 'name' => $student->department->name] : null,
-                'branch' => $student->branch ? ['code' => $student->branch->code, 'name' => $student->branch->name] : null,
+                // Students imported after the hierarchy change may have only a division.
+                'branch' => ($group = $student->branch ?? $student->division) ? ['code' => $group->code, 'name' => $group->name] : null,
                 'admission_type' => $student->admission_type->value,
                 'current_semester' => $student->current_semester,
                 'graduation_year' => $student->graduation_year,

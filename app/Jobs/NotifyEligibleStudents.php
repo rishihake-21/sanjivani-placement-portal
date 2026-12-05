@@ -31,13 +31,13 @@ class NotifyEligibleStudents implements ShouldQueue
 
     public function handle(EligibilityEngine $engine): void
     {
-        $drive = PlacementDrive::query()->with(['company:id,name', 'eligibility', 'branches'])->find($this->driveId);
+        $drive = PlacementDrive::query()->with(['company:id,name', 'eligibility', 'branches', 'departments'])->find($this->driveId);
         if ($drive === null || $drive->status !== DriveStatus::PUBLISHED) {
             return;
         }
 
         $engine->candidateQuery($drive)
-            ->select(['id', 'user_id', 'graduation_year', 'branch_id', 'admission_type', 'current_semester', 'opted_out_of_placement'])
+            ->select(['id', 'user_id', 'graduation_year', 'department_id', 'admission_type', 'current_semester', 'opted_out_of_placement'])
             ->chunkById(500, function ($students) use ($engine, $drive) {
                 $results = $engine->evaluateMany($students, $drive);
                 $userIds = $students->pluck('user_id')->all();

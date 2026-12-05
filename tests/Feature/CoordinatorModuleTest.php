@@ -90,6 +90,28 @@ class CoordinatorModuleTest extends TestCase
         $this->assertSame(6.5, $summary[0]['highest_ctc_lpa']);
     }
 
+    public function test_division_summary_has_one_row_per_division_even_with_mixed_legacy_branches(): void
+    {
+        $withBranch = $this->makeStudent('C1');
+        $withoutBranch = $this->makeStudent('C2');
+        $withoutBranch->forceFill(['branch_id' => null])->save();
+        $this->apply($withBranch, $this->makeDrive([$this->cseBranch]));
+
+        Sanctum::actingAs($this->makeCoordinator($this->cse));
+        $summary = $this->getJson('/api/coordinator/reports/division-summary')->assertOk()->json('data');
+
+        $this->assertCount(1, $summary);
+        $this->assertSame(2, $summary[0]['students']);
+        $this->assertSame(1, $summary[0]['applied']);
+
+        Sanctum::actingAs($this->tpo);
+        $rows = $this->getJson('/api/tpo/reports/divisions')->assertOk()->json('data');
+
+        $this->assertCount(1, $rows);
+        $this->assertSame(2, $rows[0]['students']);
+        $this->assertSame(1, $rows[0]['applied']);
+    }
+
     public function test_opted_out_students_are_excluded_from_the_placement_percentage(): void
     {
         $a = $this->makeStudent('C1');
